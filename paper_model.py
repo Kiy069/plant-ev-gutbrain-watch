@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 from http.client import HTTPException
 import json
+from itertools import chain
 import os
 import re
 import time
@@ -14,6 +15,9 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 DEFAULT_BASE_URL = "https://api.openai.com/v1"
 READ_LIMIT = 4_000_000
 HTTP_TIMEOUT = 120
+STREAM_IDLE_TIMEOUT = 90
+STREAM_WALL_TIMEOUT = 300
+STREAM_READ_LIMIT = 16_000_000
 API_PATHS = {"chat": "/chat/completions", "responses": "/responses"}
 
 
@@ -108,12 +112,14 @@ def _reply_text(raw):
     return content.strip()
 
 
-def _responses_text(raw):
+def _responses_text(raw, fallback=""):
     try:
-        reply = json.loads(raw)
+        reply = raw if isinstance(raw, dict) else json.loads(raw)
         status = reply.get("status")
         details = reply.get("incomplete_details") or {}
         output = reply.get("output")
+        if output is None and fallback:
+            output = []
         if not isinstance(details, dict) or not isinstance(output, list):
             raise ValueError
     except (ValueError, AttributeError):
@@ -138,10 +144,86 @@ def _responses_text(raw):
                 raise ModelError("模型未完成所请求的文本生成。")
             if part.get("type") == "output_text" and isinstance(part.get("text"), str):
                 messages.append(part["text"])
-    text = "\n".join(messages).strip()
+    text = "\n".join(messages).strip() or fallback.strip()
     if not text:
         raise ModelError("模型 API 未返回可用正文。")
     return text
+
+
+def _read_chunks(response, deadline):
+    size = 0
+    while True:
+        if time.monotonic() > deadline:
+            raise TimeoutError
+        chunk = response.read1(8192)
+        if time.monotonic() > deadline:
+            raise TimeoutError
+        if not chunk:
+            return
+        size += len(chunk)
+        if size > STREAM_READ_LIMIT:
+            raise ModelError("模型 API 的响应超出本工具的读取上限。")
+        yield chunk
+
+
+def _sse_events(chunks):
+    pending = bytearray()
+    fields = []
+    name = ""
+    for chunk in chunks:
+        pending.extend(chunk)
+        lines = pending.split(b"\n")
+        pending = lines.pop()
+        for line in lines:
+            line = line.rstrip(b"\r")
+            if not line:
+                if fields:
+                    yield name, b"\n".join(fields)
+                name, fields = "", []
+                continue
+            key, _, value = line.partition(b":")
+            if key == b"data":
+                fields.append(value[1:] if value.startswith(b" ") else value)
+            elif key == b"event":
+                name = bytes(value).strip().decode("ascii", errors="replace")
+
+
+def _streamed_responses_text(response, deadline):
+    chunks = _read_chunks(response, deadline)
+    first = next((chunk.lstrip() for chunk in chunks if chunk.strip()), b"")
+    if first.startswith(b"{"):
+        return _responses_text(b"".join(chain((first,), chunks)))
+
+    deltas = {}
+    for name, data in _sse_events(chain((first,), chunks)):
+        if data.strip() == b"[DONE]":
+            break
+        try:
+            event = json.loads(data)
+            kind = event.get("type") or name
+        except (ValueError, AttributeError):
+            raise ModelError("模型 API 返回了无法解析的 Responses 流式事件。") from None
+
+        if kind == "response.output_text.delta":
+            delta = event.get("delta")
+            index = (event.get("output_index", 0), event.get("content_index", 0))
+            if isinstance(delta, str) and all(type(part) is int for part in index):
+                deltas.setdefault(index, []).append(delta)
+        elif kind == "response.completed":
+            completed = event.get("response")
+            if not isinstance(completed, dict):
+                raise ModelError("模型 API 返回的流式完成事件缺少响应对象。")
+            text = "\n".join("".join(parts) for _, parts in sorted(deltas.items()))
+            return _responses_text(completed, text)
+        elif kind == "response.incomplete":
+            completed = event.get("response") or {}
+            details = completed.get("incomplete_details") if isinstance(completed, dict) else None
+            if isinstance(details, dict) and details.get("reason") == "max_output_tokens":
+                raise ModelError("模型结果达到输出上限，请增加输出预算或缩小输入。")
+            raise ModelError("模型未完成所请求的文本生成。")
+        elif kind in {"error", "response.failed", "response.refusal.delta", "response.refusal.done"}:
+            raise ModelError("模型未完成所请求的文本生成。")
+    raise ModelError("模型 API 连接已结束，未收到完整的流式结果。")
 
 
 def _http_error(status):
@@ -204,14 +286,18 @@ class ModelClient:
             payload["reasoning_effort"] = self.reasoning_effort
         return payload
 
-    def complete(self, system, user, max_tokens=12_000):
+    def complete(self, system, user, max_tokens=12_000, *, stream=True):
         if type(max_tokens) is not int or not 1 <= max_tokens <= 128_000:
             raise ValueError("max_tokens must be in [1, 128000]")
 
         payload = self._payload(system, user, max_tokens)
         read_response = _responses_text if self.protocol == "responses" else _reply_text
+        streaming = stream and self.protocol == "responses"
+        if streaming:
+            payload["stream"] = True
         opener = build_opener(NoRedirect())
         service_retried = False
+        deadline = time.monotonic() + STREAM_WALL_TIMEOUT if streaming else None
 
         while True:
             request = Request(
@@ -220,13 +306,21 @@ class ModelClient:
                 headers={
                     "Authorization": "Bearer " + self.api_key,
                     "Content-Type": "application/json",
-                    "Accept": "application/json",
+                    "Accept": "text/event-stream" if streaming else "application/json",
                     "User-Agent": "plant-ev-literature-watch/1.0",
                 },
                 method="POST",
             )
             try:
-                with opener.open(request, timeout=HTTP_TIMEOUT) as response:
+                timeout = HTTP_TIMEOUT
+                if streaming:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise TimeoutError
+                    timeout = min(STREAM_IDLE_TIMEOUT, remaining)
+                with opener.open(request, timeout=timeout) as response:
+                    if streaming:
+                        return _streamed_responses_text(response, deadline)
                     raw = response.read(READ_LIMIT + 1)
                 if len(raw) > READ_LIMIT:
                     raise ModelError("模型 API 的响应超出本工具的读取上限。")
@@ -267,4 +361,4 @@ class ModelClient:
                 raise ModelError("模型 API 连接失败。请检查 GitHub Actions 到 API 服务的网络。") from None
 
     def check(self):
-        self.complete("Respond with one short line of plain text.", "Reply with OK.", max_tokens=4096)
+        self.complete("Respond with one short line of plain text.", "Reply with OK.", max_tokens=4096, stream=False)
