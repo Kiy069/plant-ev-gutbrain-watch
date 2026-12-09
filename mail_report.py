@@ -10,6 +10,8 @@ from email.headerregistry import Address
 from email.message import EmailMessage
 from email.utils import formatdate, make_msgid
 import hashlib
+from html import escape
+from io import BytesIO
 import json
 import os
 from pathlib import Path
@@ -17,6 +19,7 @@ import re
 import smtplib
 import ssl
 import sys
+from zipfile import ZIP_DEFLATED, ZipFile
 
 
 ROOT = Path(__file__).resolve().parent
@@ -24,6 +27,10 @@ DEFAULT_PASSWORD_ENV = "PLANTEV_SMTP_PASSWORD"
 BODY_LIMIT = 6500
 ADDRESS_PATTERN = re.compile(r"[^\s<>;,]+@[^\s<>;,]+")
 LINK_PATTERN = re.compile(r"\[([^\]\n]+)\]\(<?(https?://[^\s>\n]+?)>?\)")
+MECHANISM_IMAGE = re.compile(
+    r"(?m)^[ ]{0,3}!\[(机制图|研究证据图|证据概览)\]\((mechanisms/paper-[1-5]\.png)\)$"
+)
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
 class UnconfiguredSMTP(RuntimeError):
@@ -91,7 +98,9 @@ def smtp_password(config: MailConfig) -> str:
     return password
 
 
-def plain_body(markdown: str) -> str:
+def plain_body(markdown: str, *, replace_images: bool = True) -> str:
+    if replace_images:
+        markdown = MECHANISM_IMAGE.sub(lambda match: f"{match[1]}见图文附件。", markdown)
     body = LINK_PATTERN.sub(lambda m: f"{m[1]} <{m[2]}>", markdown)
     body = re.sub(r"(?m)^#{1,6} ", "", body)
     body = re.sub(r"(?m)^> ", "", body)
@@ -102,6 +111,46 @@ def plain_body(markdown: str) -> str:
     boundary = initial.rfind("\n\n")
     shortened = initial[:boundary] if boundary >= BODY_LIMIT // 2 else initial
     return shortened.rstrip() + "\n\n完整报告见 Markdown 附件。\n"
+
+
+def mechanism_images(markdown: str, report_path: Path) -> dict[str, bytes]:
+    if report_path.name != "report.md":
+        return {}
+    base = report_path.resolve().parent / "mechanisms"
+    images = {}
+    for match in MECHANISM_IMAGE.finditer(markdown):
+        relative = match[2]
+        if relative in images:
+            continue
+        image = base / Path(relative).name
+        try:
+            if (base.is_symlink() or image.is_symlink() or not image.is_file()
+                    or image.stat().st_size > 1_500_000):
+                continue
+            contents = image.read_bytes()
+        except OSError:
+            continue
+        if contents.startswith(PNG_SIGNATURE):
+            images[relative] = contents
+    return images
+
+
+def html_body(markdown: str, content_ids: dict[str, str]) -> str:
+    preview = plain_body(markdown, replace_images=False)
+    blocks = ['<html><body><div style="font-family:Arial,sans-serif;line-height:1.55">']
+    cursor = 0
+    for match in MECHANISM_IMAGE.finditer(preview):
+        text = escape(preview[cursor:match.start()]).replace("\n", "<br>\n")
+        blocks.append(text)
+        if cid := content_ids.get(match[2]):
+            blocks.append(
+                f'<p><img src="cid:{cid}" alt="{match[1]}" width="620" '
+                'style="display:block;width:100%;max-width:620px;height:auto"></p>'
+            )
+        cursor = match.end()
+    blocks.append(escape(preview[cursor:]).replace("\n", "<br>\n"))
+    blocks.append("</div></body></html>")
+    return "\n".join(blocks)
 
 
 def prepare_message(config: MailConfig, report_path: Path, period_end: date | None) -> EmailMessage:
@@ -123,6 +172,21 @@ def prepare_message(config: MailConfig, report_path: Path, period_end: date | No
     msg.set_content(plain_body(markdown))
     filename = (f"plant-ev-weekly-{period_end.isoformat()}.md" if period_end
                 else "plant-ev-weekly.md")
+    images = mechanism_images(markdown, report_path)
+    if images:
+        image_ids = {path: make_msgid(domain=domain) for path in images}
+        msg.add_alternative(html_body(markdown, {path: cid[1:-1] for path, cid in image_ids.items()}),
+                            subtype="html")
+        html_part = msg.get_body(preferencelist=("html",))
+        with BytesIO() as output:
+            with ZipFile(output, "w", compression=ZIP_DEFLATED) as archive:
+                archive.writestr(filename, markdown.encode("utf-8"))
+                for path, contents in images.items():
+                    html_part.add_related(contents, maintype="image", subtype="png", cid=image_ids[path],
+                                          disposition="inline", filename=Path(path).name)
+                    archive.writestr(path, contents)
+            msg.add_attachment(output.getvalue(), maintype="application", subtype="zip",
+                               filename=filename.removesuffix(".md") + "-figures.zip")
     msg.add_attachment(markdown, subtype="markdown", filename=filename)
     return msg
 

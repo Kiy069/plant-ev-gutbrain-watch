@@ -21,6 +21,22 @@ git push -u origin main
 
 ## 查看报告和运行状态
 
+周五工作流调用随仓库部署的原版 **nature-paper-card** 技能。每期按确切发表日期从上周六至周五选至多 3 篇，并优先覆盖植物来源囊泡、目标疾病及肠脑轴的直接交叉。活动记录中的较早补收论文会继续保留在基础监测报告。
+
+## 启用论文精读模型
+
+1. 在 **Settings → Secrets and variables → Actions → Secrets** 新建 `PLANTEV_LLM_API_KEY`，填写模型服务的 API Key。
+2. 在 **Variables** 配置服务文档给出的 `PLANTEV_LLM_BASE_URL`、`PLANTEV_LLM_MODEL` 和 `PLANTEV_LLM_REASONING_EFFORT`。Responses 接口填 `PLANTEV_LLM_PROTOCOL=responses`，Chat Completions 接口填 `PLANTEV_LLM_PROTOCOL=chat`。可选 `PLANTEV_CARD_LIMIT` 为 1 至 5。
+3. 在 **Actions → Plant EV literature watch** 运行 `check-agent` 确认模型可用，再运行 `preview-agent` 生成预览。`period_end` 可指定较早的周五，便于用已经入库的论文验收。两种操作均无邮件投递。
+
+开启后，工作流通过 PubMed Central 或 Europe PMC 查找开放全文，使用技能原始规则、文献类型模板和审计脚本，逐篇保存 16 节精读卡和审计。原图、补充材料或全文不可用时，按能访问的实际范围标注。只取可验证开放许可证的正文。若已确认研究和模型服务适用于非商业许可，可将 `PLANTEV_PAPER_ALLOW_NONCOMMERCIAL` 设为 `true` 以纳入对应开放材料。云端模型接收选中文献的可用文本及证据片段。
+
+周报对每篇入选文章按 **nature-figure** 的机制示意图规则生成中文图。图沿原文证据展示短路径，标明实验支持、观察关联、待验证的解释及对应章节或图表。只有摘要或原文缺少机制证据时，图显示可用证据范围。图由程序渲染为 PNG，可在邮件里逐篇阅读。Markdown 附件保留完整精读结果，图文 ZIP 保留报告和可单独打开的 PNG。模型未配置或精读未通过审计时，仍提供基础监测结果。
+
+精读和图片归档在 `watch-state` 分支的 `reports/agent/YYYY-MM-DD/`，手动预览在 `reports/agent-previews/`。云端运行器安装 Pillow 和 Noto CJK 字体。Windows 本地预览可使用系统中文字体。
+
+## 基础监测归档
+
 - 仓库的 **watch-state** 分支由工作流自动创建。滚动报告位于 `reports/latest.md`，周五邮件的同一份报告位于 `reports/friday/YYYY-MM-DD.md`。如果想回顾周五报告，直接打开该分支对应文件。
 - 归档包含压缩的 SQLite 数据库 `literature.sqlite3.gz`、各期报告及 `sent` 中的投递记录。邮件包含可读正文及 Markdown 全文附件。普通重跑读取投递记录，以跳过已发送的那一周。
 - 数据源异常时报告列明检索缺口，抓取异常和邮件错误可在 **Actions** 日志查看。若 SMTP 登录被服务商拒绝，可复核授权码或改用支持云端访问的 SMTP 发件账号。
