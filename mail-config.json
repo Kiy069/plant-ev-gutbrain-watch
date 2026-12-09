@@ -1,0 +1,8 @@
+{
+  "host": "smtp.126.com",
+  "port": 465,
+  "security": "ssl",
+  "username": "yloz7815@126.com",
+  "from_address": "yloz7815@126.com",
+  "to_address": "yloz7815@126.com"
+}
