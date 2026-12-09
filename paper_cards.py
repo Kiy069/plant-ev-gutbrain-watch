@@ -1,5 +1,6 @@
 """Run the upstream Nature Paper Card workflow for one retrieved article."""
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from html import escape
@@ -43,6 +44,11 @@ QUANTIFIED = re.compile(
 NUMBER_TOKEN = re.compile(NUMBER)
 EVIDENCE_ITEM = re.compile(r"^(?:figure|table|equation|图|表|公式)(?:\s|\d)", re.I)
 UNASSESSABLE = re.compile(r"无法评估|无法判断|无法从所提供材料评估|资料未提供|未能评估|不适用|not assessable|not applicable", re.I)
+CARD_STAGES = (
+    ("01", "05", 4_500, "各节保留必要的书目字段、研究问题和背景，没有材料的字段合并标注。"),
+    ("06", "10", 6_000, "第 10 节保留紧凑证据表和全部可见图表或公式。其余各节聚焦主要方法与机制。"),
+    ("11", "16", 5_000, "交代证据边界、局限与解释。若适合提出研究假设，仅给一个证据充分的候选。"),
+)
 
 
 class PaperCardError(RuntimeError):
@@ -196,6 +202,26 @@ def clean_body(text):
     return (fence.group(1) if fence else output).strip()
 
 
+def draft_body(client, system, prompt):
+    if getattr(client, "protocol", None) != "responses":
+        scope = "\n正文直接从 ## 01 基本信息 开始，输出 01–16 节。"
+        return clean_body(client.complete(system + scope, prompt, max_tokens=15_000))
+
+    def generate(stage):
+        first, last, budget, instruction = stage
+        scope = (
+            f"\n本次只撰写第 {first}–{last} 节，并直接以 ## {first} 加对应标题开始。"
+            "下列原版技能约定整张卡的格式，程序将各段合并为完整的 01–16 节再运行原版审查。"
+            "仅输出本段 Markdown，请勿写其他节、顶级标题或过渡说明。"
+            "同一概念沿用论文中的规范术语及缩写，保持研究对象、比较范围和原文命名一致。"
+            f"{instruction}\n"
+        )
+        return clean_body(client.complete(scope + system + scope, prompt, max_tokens=budget))
+
+    with ThreadPoolExecutor(max_workers=len(CARD_STAGES)) as executor:
+        return "\n\n".join(executor.map(generate, CARD_STAGES))
+
+
 def audit_card(card, skill_dir, mode, workspace):
     card_path = workspace / "draft.md"
     report_path = workspace / "audit.json"
@@ -280,8 +306,8 @@ def make_card(record, source, client, workdir, *, skill_dir=SKILL_DIR):
         "对神经退行性疾病证据做文献解读，仅写与判断结论相关的实验设计和方法概述。"
         "若材料涉及病原体改造、传播或其他可能助长生物危害的内容，保持在非操作性描述。"
         "本次无需外部查证，采用 Paper-only。用简体中文生成技能规定的 01–16 节正文。"
-        "程序会放入题名和证据状态头，正文直接从 ## 01 基本信息 开始。"
-        "保留技能的所有章节编号。所有来源指针必须逐字匹配材料 JSON 的键，"
+        "程序会放入题名和证据状态头。按当次要求保留所需章节编号。"
+        "所有来源指针必须逐字匹配材料 JSON 的键，"
         "例如 [Paper: Abstract]。所有定量结论使用原文的实际值，避免换算或补数字。"
         "第 10 节用紧凑的主张—证据表核对关键实验和结论，再逐一列出实际可读的"
         "主图、表及公式的来源指针和各自承担的证据作用。"
@@ -302,7 +328,7 @@ def make_card(record, source, client, workdir, *, skill_dir=SKILL_DIR):
 
     with tempfile.TemporaryDirectory(prefix=".paper-card-", dir=workdir) as directory:
         for attempt in range(2):
-            body = clean_body(client.complete(system, prompt, max_tokens=15_000))
+            body = draft_body(client, system, prompt)
             card = header + body + "\n"
             report = audit_card(card, skill_dir, mode, Path(directory))
             upstream_errors = [item["message"] for item in report["findings"] if item["level"] == "error"]
@@ -319,7 +345,7 @@ def make_card(record, source, client, workdir, *, skill_dir=SKILL_DIR):
                 write_report(workdir / "audit-report.json", json.dumps(report, ensure_ascii=False, indent=2) + "\n")
                 return card
             prompt += (
-                "\n\n上次正文未通过原版审查与来源复核。请用同一份源材料重写全部 16 节。"
+                "\n\n上次正文未通过原版审查与来源复核。请用同一份源材料修订本次指定的章节范围。"
                 "\n审查问题：\n" + "\n".join(f"- {item}" for item in errors)
             )
     write_report(workdir / "last-failed-audit.json", json.dumps(report, ensure_ascii=False, indent=2) + "\n")
