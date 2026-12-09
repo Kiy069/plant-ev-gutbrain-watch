@@ -224,6 +224,7 @@ def _intro(
     generated_at: datetime | str,
     period_label: str,
     new_publication_days: int,
+    by_publication: bool,
 ) -> list[str]:
     generated = generated_at.isoformat(timespec="seconds") if isinstance(
         generated_at, datetime
@@ -234,33 +235,44 @@ def _intro(
     type_counts = Counter(kind for row in rows for kind in row["types"])
     review_types = {"综述", "系统综述", "荟萃分析"}
     review_count = sum(bool(review_types.intersection(row["types"])) for row in rows)
+    window_label = "发表日期窗口" if by_publication else "首次入库时段"
     summary = [
         "# 植物来源细胞外囊泡、帕金森病与阿尔茨海默病文献进展",
         "",
-        f"**{_markdown(period_label)}** ｜ 首次入库时段 {start:%Y-%m-%d} 至 {end:%Y-%m-%d}",
+        f"**{_markdown(period_label)}** ｜ {window_label} {start:%Y-%m-%d} 至 {end:%Y-%m-%d}",
         f"生成时间 {_markdown(generated)}",
         "",
         f"本期去重后共 **{len(rows)} 篇**，其中帕金森病 **{topic_counts['pd']} 篇**、"
         f"阿尔茨海默病 **{topic_counts['ad']} 篇**。同篇论文可以命中两个疾病标签。",
-        f"近 {new_publication_days} 天发表 **{dates['recent']} 篇**（{cutoff:%Y-%m-%d}"
-        f" 起），较早发表 **{dates['older']} 篇**，"
-        f"发表时间待核 **{dates['uncertain']} 篇**。",
+    ]
+    if not by_publication:
+        summary.append(
+            f"近 {new_publication_days} 天发表 **{dates['recent']} 篇**（{cutoff:%Y-%m-%d}"
+            f" 起），较早发表 **{dates['older']} 篇**，发表时间待核 **{dates['uncertain']} 篇**。"
+        )
+    summary += [
         f"来源标记为预印本 **{type_counts['预印本']} 篇**，"
         f"标记为综述或荟萃分析 **{review_count} 篇**。",
         "",
-        "| 相关性层级 | 本期 | 近期发表 | 较早发表 | 发表时间待核 |",
-        "| --- | ---: | ---: | ---: | ---: |",
     ]
-    for tier, title in TIER_LABELS.items():
-        dates_in_tier = Counter(row["date_group"] for row in rows if row["tier"] == tier)
-        summary.append(
-            f"| {title} | {counts[tier]} | {dates_in_tier['recent']} | "
-            f"{dates_in_tier['older']} | {dates_in_tier['uncertain']} |"
-        )
+    if by_publication:
+        summary += ["| 相关性层级 | 发表篇数 |", "| --- | ---: |"]
+        summary.extend(f"| {title} | {counts[tier]} |" for tier, title in TIER_LABELS.items())
+        date_note = "发表日期取自来源元数据，仅统计可核对到具体日期的记录。"
+    else:
+        summary += ["| 相关性层级 | 本期 | 近期发表 | 较早发表 | 发表时间待核 |",
+                    "| --- | ---: | ---: | ---: | ---: |"]
+        for tier, title in TIER_LABELS.items():
+            dates_in_tier = Counter(row["date_group"] for row in rows if row["tier"] == tier)
+            summary.append(
+                f"| {title} | {counts[tier]} | {dates_in_tier['recent']} | "
+                f"{dates_in_tier['older']} | {dates_in_tier['uncertain']} |"
+            )
+        date_note = ("日期按来源元数据判断。较早发表的记录可能在本期入库或首次被工具收录。"
+                     "日期精度不足、日期缺失或日期落在统计窗口边界的记录标为待核。")
     summary += [
         "",
-        "日期按来源元数据判断。较早发表的记录可能在本期入库或首次被工具收录。"
-        "日期精度不足、日期缺失或日期落在统计窗口边界的记录标为待核。",
+        date_note,
         "相关性分层来自关键词匹配。研究类型沿用数据库标签。"
         "核对全文中的囊泡来源、疾病模型及肠脑轴机制证据后，再判断研究对课题的支持程度。",
     ]
@@ -302,6 +314,7 @@ def render_report(
     period_label: str,
     new_publication_days: int = 90,
     max_items_per_tier: int = 20,
+    by_publication: bool = False,
 ) -> str:
     """Build a Markdown report from records already deduplicated by the caller."""
     start, end = _date(data_start), _date(data_end)
@@ -340,7 +353,7 @@ def render_report(
     lines = _intro(
         rows, counts=counts, dates=dates, start=start, end=end, cutoff=cutoff,
         generated_at=generated_at, period_label=period_label,
-        new_publication_days=new_publication_days,
+        new_publication_days=new_publication_days, by_publication=by_publication,
     )
     lines.extend(
         [

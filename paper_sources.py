@@ -31,7 +31,7 @@ FIGURE = re.compile(r"^(?:fig(?:\.|ure)?\s*)([0-9]+[a-z]?)\b", re.I)
 TABLE = re.compile(r"^table\s*([0-9]+[a-z]?)\b", re.I)
 
 
-def _publication_date(record):
+def publication_date(record):
     day = record.get("pub_date")
     if not isinstance(day, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", day):
         return None
@@ -42,7 +42,7 @@ def _publication_date(record):
 
 
 def select_candidates(records, start, end, limit=5):
-    """Choose current-week exact publication dates, with primary-topic articles first."""
+    """Choose papers published within the inclusive window, with primary-topic articles first."""
     if isinstance(start, str):
         start = date.fromisoformat(start)
     if isinstance(end, str):
@@ -52,7 +52,7 @@ def select_candidates(records, start, end, limit=5):
 
     ranked = []
     for record in records:
-        published = _publication_date(record)
+        published = publication_date(record)
         if published is None or not start <= published <= end or not record.get("title"):
             continue
         topics = set(record.get("topics") or ())

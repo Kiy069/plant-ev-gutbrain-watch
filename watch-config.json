@@ -1,5 +1,6 @@
 {
-  "initial_days": 90,
+  "publication_window_days": 30,
+  "initial_days": 30,
   "overlap_days": 14,
   "max_items_per_tier": 25,
   "providers": [
