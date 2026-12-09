@@ -9,12 +9,18 @@ on:
   workflow_dispatch:
     inputs:
       operation:
-        description: Collect papers or validate SMTP login. Neither manual option sends email.
+        description: Collect, check credentials, or preview the paper cards and figures. Manual runs do not send email.
         type: choice
         default: collect
         options:
           - collect
           - check-email
+          - check-agent
+          - preview-agent
+      period_end:
+        description: Optional preview week ending Friday (YYYY-MM-DD)
+        type: string
+        required: false
 
 permissions:
   contents: write
@@ -43,15 +49,24 @@ jobs:
         env:
           PLANTEV_SMTP_PASSWORD: ${{ secrets.PLANTEV_SMTP_PASSWORD }}
         run: python mail_report.py --config mail-config.json check --connect
+      - name: Verify model API without sending email
+        if: ${{ inputs.operation == 'check-agent' }}
+        env:
+          PLANTEV_LLM_BASE_URL: ${{ vars.PLANTEV_LLM_BASE_URL }}
+          PLANTEV_LLM_MODEL: ${{ vars.PLANTEV_LLM_MODEL || 'gpt-6.2-astra' }}
+          PLANTEV_LLM_REASONING_EFFORT: ${{ vars.PLANTEV_LLM_REASONING_EFFORT }}
+          PLANTEV_LLM_PROTOCOL: ${{ vars.PLANTEV_LLM_PROTOCOL }}
+          PLANTEV_LLM_API_KEY: ${{ secrets.PLANTEV_LLM_API_KEY }}
+        run: python paper_agent.py check
       - name: Restore private archive
-        if: ${{ inputs.operation != 'check-email' }}
+        if: ${{ inputs.operation != 'check-email' && inputs.operation != 'check-agent' }}
         run: |
           export STATE_DIR="$RUNNER_TEMP/plant-ev-watch-state"
           echo "STATE_DIR=$STATE_DIR" >> "$GITHUB_ENV"
           python cloud_state.py open
       - name: Collect literature
         id: collection
-        if: ${{ inputs.operation != 'check-email' }}
+        if: ${{ github.event_name == 'schedule' || inputs.operation == 'collect' }}
         env:
           NCBI_EMAIL: ${{ vars.NCBI_EMAIL }}
           NCBI_API_KEY: ${{ secrets.NCBI_API_KEY }}
@@ -74,13 +89,48 @@ jobs:
           if [[ -f "$STATE_DIR/sent/$period" ]]; then
             echo "already_sent=true" >> "$GITHUB_OUTPUT"
           fi
+      - name: Install fonts and PNG renderer
+        if: ${{ inputs.operation == 'preview-agent' || (steps.friday.outputs.path != '' && steps.friday.outputs.already_sent != 'true') }}
+        timeout-minutes: 4
+        continue-on-error: true
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          python -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Generate nature-paper-card and mechanism diagrams
+        id: cards
+        if: ${{ inputs.operation == 'preview-agent' || (steps.friday.outputs.path != '' && steps.friday.outputs.already_sent != 'true') }}
+        env:
+          REPORT_PATH: ${{ steps.friday.outputs.path }}
+          PERIOD_END: ${{ steps.friday.outputs.period }}
+          PREVIEW: ${{ inputs.operation == 'preview-agent' }}
+          PREVIEW_END: ${{ inputs.period_end }}
+          PLANTEV_LLM_BASE_URL: ${{ vars.PLANTEV_LLM_BASE_URL }}
+          PLANTEV_LLM_MODEL: ${{ vars.PLANTEV_LLM_MODEL || 'gpt-6.2-astra' }}
+          PLANTEV_LLM_REASONING_EFFORT: ${{ vars.PLANTEV_LLM_REASONING_EFFORT }}
+          PLANTEV_LLM_PROTOCOL: ${{ vars.PLANTEV_LLM_PROTOCOL }}
+          PLANTEV_CARD_LIMIT: ${{ vars.PLANTEV_CARD_LIMIT }}
+          PLANTEV_PAPER_ALLOW_NONCOMMERCIAL: ${{ vars.PLANTEV_PAPER_ALLOW_NONCOMMERCIAL }}
+          PLANTEV_LLM_API_KEY: ${{ secrets.PLANTEV_LLM_API_KEY }}
+        run: |
+          if [[ "$PREVIEW" == "true" ]]; then
+            args=(digest --preview)
+            if [[ -n "$PREVIEW_END" ]]; then
+              args+=(--period-end "$PREVIEW_END")
+            fi
+            timeout --kill-after=15s 22m python paper_agent.py "${args[@]}"
+          elif enhanced=$(timeout --kill-after=15s 22m python paper_agent.py digest --period-end "$PERIOD_END" --base-report "$REPORT_PATH"); then
+            echo "path=$enhanced" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Paper Card generation failed. The monitoring report is still available for delivery."
+          fi
       - name: Save literature and reports
-        if: ${{ inputs.operation != 'check-email' }}
+        if: ${{ inputs.operation != 'check-email' && inputs.operation != 'check-agent' }}
         run: python cloud_state.py save
       - name: Send Friday report
         if: ${{ steps.friday.outputs.path != '' && steps.friday.outputs.already_sent != 'true' }}
         env:
-          REPORT_PATH: ${{ steps.friday.outputs.path }}
+          REPORT_PATH: ${{ steps.cards.outputs.path || steps.friday.outputs.path }}
           PERIOD_END: ${{ steps.friday.outputs.period }}
           PLANTEV_SMTP_PASSWORD: ${{ secrets.PLANTEV_SMTP_PASSWORD }}
         run: |
