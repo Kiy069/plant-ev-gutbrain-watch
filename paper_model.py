@@ -17,6 +17,8 @@ READ_LIMIT = 4_000_000
 HTTP_TIMEOUT = 120
 STREAM_IDLE_TIMEOUT = 90
 STREAM_WALL_TIMEOUT = 300
+STREAM_TEXT_IDLE_GRACE = 60
+STREAM_MAX_EXTENSION = 180
 STREAM_READ_LIMIT = 16_000_000
 API_PATHS = {"chat": "/chat/completions", "responses": "/responses"}
 
@@ -150,11 +152,18 @@ def _responses_text(raw, fallback=""):
     return text
 
 
-def _read_chunks(response, deadline):
+def _read_chunks(response, current_deadline):
     size = 0
+    # urllib wraps the TLS socket in HTTPResponse.fp, a buffered SocketIO.
+    raw = getattr(getattr(response, "fp", None), "raw", None)
+    sock = getattr(raw, "_sock", None)
     while True:
-        if time.monotonic() > deadline:
+        deadline = current_deadline()
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
             raise TimeoutError
+        if sock is not None and response.fp is not None:
+            sock.settimeout(min(STREAM_IDLE_TIMEOUT, remaining))
         chunk = response.read1(8192)
         if time.monotonic() > deadline:
             raise TimeoutError
@@ -189,7 +198,9 @@ def _sse_events(chunks):
 
 
 def _streamed_responses_text(response, deadline):
-    chunks = _read_chunks(response, deadline)
+    expires = deadline
+    hard_limit = deadline + STREAM_MAX_EXTENSION
+    chunks = _read_chunks(response, lambda: expires)
     first = next((chunk.lstrip() for chunk in chunks if chunk.strip()), b"")
     if first.startswith(b"{"):
         return _responses_text(b"".join(chain((first,), chunks)))
@@ -209,6 +220,8 @@ def _streamed_responses_text(response, deadline):
             index = (event.get("output_index", 0), event.get("content_index", 0))
             if isinstance(delta, str) and all(type(part) is int for part in index):
                 deltas.setdefault(index, []).append(delta)
+                if delta.strip():
+                    expires = min(hard_limit, max(expires, time.monotonic() + STREAM_TEXT_IDLE_GRACE))
         elif kind == "response.completed":
             completed = event.get("response")
             if not isinstance(completed, dict):
