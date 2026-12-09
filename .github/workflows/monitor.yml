@@ -33,7 +33,7 @@ jobs:
   monitor:
     if: ${{ github.event.repository.private && github.ref_name == github.event.repository.default_branch }}
     runs-on: ubuntu-latest
-    timeout-minutes: 49
+    timeout-minutes: 70
     env:
       PYTHONUTF8: '1'
       PYTHONDONTWRITEBYTECODE: '1'
@@ -53,7 +53,7 @@ jobs:
         if: ${{ inputs.operation == 'check-agent' }}
         env:
           PLANTEV_LLM_BASE_URL: ${{ vars.PLANTEV_LLM_BASE_URL }}
-          PLANTEV_LLM_MODEL: ${{ vars.PLANTEV_LLM_MODEL || 'gpt-6.2-astra' }}
+          PLANTEV_LLM_MODEL: ${{ vars.PLANTEV_LLM_MODEL || 'gpt-6.2-sol' }}
           PLANTEV_LLM_REASONING_EFFORT: ${{ vars.PLANTEV_LLM_REASONING_EFFORT }}
           PLANTEV_LLM_PROTOCOL: ${{ vars.PLANTEV_LLM_PROTOCOL }}
           PLANTEV_LLM_API_KEY: ${{ secrets.PLANTEV_LLM_API_KEY }}
@@ -106,7 +106,7 @@ jobs:
           PREVIEW: ${{ inputs.operation == 'preview-agent' }}
           PREVIEW_END: ${{ inputs.period_end }}
           PLANTEV_LLM_BASE_URL: ${{ vars.PLANTEV_LLM_BASE_URL }}
-          PLANTEV_LLM_MODEL: ${{ vars.PLANTEV_LLM_MODEL || 'gpt-6.2-astra' }}
+          PLANTEV_LLM_MODEL: ${{ vars.PLANTEV_LLM_MODEL || 'gpt-6.2-sol' }}
           PLANTEV_LLM_REASONING_EFFORT: ${{ vars.PLANTEV_LLM_REASONING_EFFORT }}
           PLANTEV_LLM_PROTOCOL: ${{ vars.PLANTEV_LLM_PROTOCOL }}
           PLANTEV_CARD_LIMIT: ${{ vars.PLANTEV_CARD_LIMIT }}
@@ -118,8 +118,8 @@ jobs:
             if [[ -n "$PREVIEW_END" ]]; then
               args+=(--period-end "$PREVIEW_END")
             fi
-            timeout --kill-after=15s 34m python paper_agent.py "${args[@]}"
-          elif enhanced=$(timeout --kill-after=15s 34m python paper_agent.py digest --period-end "$PERIOD_END" --base-report "$REPORT_PATH"); then
+            timeout --kill-after=15s 55m python paper_agent.py "${args[@]}"
+          elif enhanced=$(timeout --kill-after=15s 55m python paper_agent.py digest --period-end "$PERIOD_END" --base-report "$REPORT_PATH"); then
             echo "path=$enhanced" >> "$GITHUB_OUTPUT"
           else
             echo "::warning::Paper Card generation failed. The monitoring report is still available for delivery."
