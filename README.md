@@ -29,6 +29,8 @@ git push -u origin main
 2. 在 **Variables** 配置服务文档给出的 `PLANTEV_LLM_BASE_URL`、`PLANTEV_LLM_MODEL` 和 `PLANTEV_LLM_REASONING_EFFORT`。Responses 接口填 `PLANTEV_LLM_PROTOCOL=responses`，Chat Completions 接口填 `PLANTEV_LLM_PROTOCOL=chat`。可选 `PLANTEV_CARD_LIMIT` 为 1 至 5。
 3. 在 **Actions → Plant EV literature watch** 运行 `check-agent` 确认模型可用，再运行 `preview-agent` 生成预览。`period_end` 可指定较早的周五，便于用已经入库的论文验收。两种操作均无邮件投递。
 
+当前部署使用梭子蟹 API 的 Responses 接口、`gpt-6.2-astra` 和 `max`。该接口接受的最高推理档为 `max`。 [服务文档](https://suoxie.codes/docs)
+
 开启后，工作流通过 PubMed Central 或 Europe PMC 查找开放全文，使用技能原始规则、文献类型模板和审计脚本，逐篇保存 16 节精读卡和审计。原图、补充材料或全文不可用时，按能访问的实际范围标注。只取可验证开放许可证的正文。若已确认研究和模型服务适用于非商业许可，可将 `PLANTEV_PAPER_ALLOW_NONCOMMERCIAL` 设为 `true` 以纳入对应开放材料。云端模型接收选中文献的可用文本及证据片段。
 
 周报对每篇入选文章按 **nature-figure** 的机制示意图规则生成中文图。图沿原文证据展示短路径，标明实验支持、观察关联、待验证的解释及对应章节或图表。只有摘要或原文缺少机制证据时，图显示可用证据范围。图由程序渲染为 PNG，可在邮件里逐篇阅读。Markdown 附件保留完整精读结果，图文 ZIP 保留报告和可单独打开的 PNG。模型未配置或精读未通过审计时，仍提供基础监测结果。

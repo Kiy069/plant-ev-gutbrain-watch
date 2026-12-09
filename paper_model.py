@@ -221,6 +221,7 @@ class ModelClient:
                     "Authorization": "Bearer " + self.api_key,
                     "Content-Type": "application/json",
                     "Accept": "application/json",
+                    "User-Agent": "plant-ev-literature-watch/1.0",
                 },
                 method="POST",
             )
