@@ -1,15 +1,15 @@
 # 植物来源细胞外囊泡、帕金森病与阿尔茨海默病文献进展
 
-**近期发表文献监测** ｜ 发表日期窗口 2026-11-10 至 2026-12-09
-生成时间 2026-12-09T22:51:36+08:00
+**近期发表文献监测** ｜ 发表日期窗口 2026-11-11 至 2026-12-10
+生成时间 2026-12-10T22:45:22+08:00
 
-本期去重后共 **64 篇**，其中帕金森病 **25 篇**、阿尔茨海默病 **38 篇**。同篇论文可以命中两个疾病标签。
+本期去重后共 **63 篇**，其中帕金森病 **23 篇**、阿尔茨海默病 **40 篇**。同篇论文可以命中两个疾病标签。
 来源标记为预印本 **6 篇**，标记为综述或荟萃分析 **29 篇**。
 
 | 相关性层级 | 发表篇数 |
 | --- | ---: |
 | 直接候选 | 0 |
-| 机制桥接 | 10 |
+| 机制桥接 | 9 |
 | 背景进展 | 54 |
 
 发表日期取自来源元数据，仅统计可核对到具体日期的记录。
@@ -19,12 +19,12 @@
 
 | 数据源 | 检索分组 | 最近执行的查找范围 | 返回条数 | 状态 |
 | --- | --- | --- | ---: | --- |
-| PubMed | 植物囊泡 × 帕金森病／阿尔茨海默病 | 2026-11-10 至 2026-12-09 | 4 | 成功 |
-| PubMed | 植物囊泡 × 肠脑轴／肠道 | 2026-11-10 至 2026-12-09 | 19 | 成功 |
-| PubMed | 帕金森病／阿尔茨海默病 × 肠脑轴／肠道机制 | 2026-11-10 至 2026-12-09 | 117 | 成功 |
-| Europe PMC | 植物囊泡 × 帕金森病／阿尔茨海默病 | 2026-11-10 至 2026-12-09 | 3 | 成功 |
-| Europe PMC | 植物囊泡 × 肠脑轴／肠道 | 2026-11-10 至 2026-12-09 | 15 | 成功 |
-| Europe PMC | 帕金森病／阿尔茨海默病 × 肠脑轴／肠道机制 | 2026-11-10 至 2026-12-09 | 89 | 成功 |
+| PubMed | 植物囊泡 × 帕金森病／阿尔茨海默病 | 2026-11-11 至 2026-12-10 | 3 | 成功 |
+| PubMed | 植物囊泡 × 肠脑轴／肠道 | 2026-11-11 至 2026-12-10 | 19 | 成功 |
+| PubMed | 帕金森病／阿尔茨海默病 × 肠脑轴／肠道机制 | 2026-11-11 至 2026-12-10 | 118 | 成功 |
+| Europe PMC | 植物囊泡 × 帕金森病／阿尔茨海默病 | 2026-11-11 至 2026-12-10 | 3 | 成功 |
+| Europe PMC | 植物囊泡 × 肠脑轴／肠道 | 2026-11-11 至 2026-12-10 | 16 | 成功 |
+| Europe PMC | 帕金森病／阿尔茨海默病 × 肠脑轴／肠道机制 | 2026-11-11 至 2026-12-10 | 91 | 成功 |
 
 来源返回条数包含跨库或分组的重复记录。
 
@@ -32,8 +32,7 @@
 
 ### 帕金森病
 
-- 机制桥接 ｜ 摘要结果段原文节录 ｜ [Gut Microbiota-Associated Molecules in Plasma-Derived Extracellular Vesicle-Enriched Fractions of Patients with Parkinson's Disease.](<https://pubmed.ncbi.nlm.nih.gov/43087840/>)
-  > Clinical evaluations indicated mild-to-moderate disease severity in PD patients. \[…\]
+本期无符合条件的摘要结果线索。
 
 ### 阿尔茨海默病
 
@@ -46,7 +45,7 @@
 
 本期无此层级记录。
 
-## 机制桥接（10 篇）
+## 机制桥接（9 篇）
 
 可用于梳理疾病、囊泡和肠道机制之间有待验证的联系。
 
@@ -54,7 +53,7 @@
 
 近期发表 · 植物来源细胞外囊泡 · 肠道相关
 
-Journal of advanced research ｜ 发表 2026-12-08 ｜ 首次入库 2026-12-09 ｜ 来源 PubMed
+Journal of advanced research ｜ 发表 2026-12-08 ｜ 首次入库 2026-12-09 ｜ 来源 Europe PMC、PubMed
 
 **摘要结果段原文节录**
 
@@ -112,7 +111,7 @@ PMID 43151115 ｜ DOI 10.3389/fimmu.2026.1980640 ｜ [查看来源](<https://pub
 
 ### Medicinal and Edible Plant-Derived Exosome-Like Nanovesicles in Glucolipid Metabolic Disorders: Current Progress and Future Perspectives.
 
-近期发表 · 植物来源细胞外囊泡 · 肠道相关
+近期发表 · 综述 · 植物来源细胞外囊泡 · 肠道相关
 
 Journal of agricultural and food chemistry ｜ 发表 2026-11-20 ｜ 首次入库 2026-12-09 ｜ 来源 Europe PMC、PubMed
 
@@ -158,24 +157,36 @@ Food research international (Ottawa, Ont.) ｜ 发表 2026-11-14 ｜ 首次入�
 
 PMID 43143390 ｜ DOI 10.1016/j.foodres.2026.121232 ｜ [查看来源](<https://pubmed.ncbi.nlm.nih.gov/43143390/>)
 
-### Gut Microbiota-Associated Molecules in Plasma-Derived Extracellular Vesicle-Enriched Fractions of Patients with Parkinson's Disease.
-
-近期发表 · 帕金森病 · 肠脑轴 · 肠道相关
-
-Biomedicines ｜ 发表 2026-11-10 ｜ 首次入库 2026-12-09 ｜ 来源 Europe PMC、PubMed
-
-**摘要结果段原文节录**
-
-> Clinical evaluations indicated mild-to-moderate disease severity in PD patients. \[…\]
-
-PMID 43087840 ｜ DOI 10.3390/biomedicines14112584 ｜ [查看来源](<https://pubmed.ncbi.nlm.nih.gov/43087840/>)
-
 
 ## 背景进展（54 篇）
 
 用于跟踪相关疾病的肠脑轴研究背景。
 
 以下展示 25 篇。本层其余 29 篇可在结构化归档中查看。
+
+### Bacteroidota-firmicutes imbalance and glycerophospholipid metabolism disorder: the gut-serum axis in Parkinson's disease.
+
+近期发表 · 帕金森病 · 肠脑轴 · 肠道相关
+
+Metabolic brain disease ｜ 发表 2026-12-09 ｜ 首次入库 2026-12-10 ｜ 来源 Europe PMC、PubMed
+
+**摘要原文节录**
+
+> Growing evidence highlights the critical role of the gut-brain axis in Parkinson's disease (PD) pathogenesis, yet the specific mechanisms linking gut microbial dysbiosis to systemic metabolic alterations remain underexplored. \[…\]
+
+PMID 43158940 ｜ DOI 10.1007/s11011-026-02047-9 ｜ [查看来源](<https://pubmed.ncbi.nlm.nih.gov/43158940/>)
+
+### Gut microbial metabolites in brain homeostasis: Mechanisms, disease relevance, and therapeutic translation.
+
+近期发表 · 综述 · 帕金森病 · 阿尔茨海默病 · 肠道相关
+
+Experimental neurology ｜ 发表 2026-12-09 ｜ 首次入库 2026-12-10 ｜ 来源 Europe PMC、PubMed
+
+**摘要原文节录**
+
+> The microbiota-gut-brain (MGB) axis links the gut microbiome to central nervous system (CNS) function through neural, endocrine, immune, and metabolic routes. \[…\]
+
+PMID 43160287 ｜ DOI 10.1016/j.expneurol.2026.116159 ｜ [查看来源](<https://pubmed.ncbi.nlm.nih.gov/43160287/>)
 
 ### Probiotics in Alzheimer's Disease: Linking Microbial Modulation to Cognitive Health.
 
@@ -452,27 +463,3 @@ Combinatorial chemistry &amp; high throughput screening ｜ 发表 2026-11-27 �
 > 8,417 publications were included. The core high-frequency keywords covered oxidative stress, neuroinflammation, and apoptosis. Timeline analysis identified the gut microbiota, neuroinflammation, and the glymphatic system as top post-2020 hotspots. The core applied herbal formulas were Kai Xin San and Danggui Shaoyao San, while curcumin, luteolin, and kaempferol were the most active ingredients. Kaempferol and \[…\]
 
 PMID 43145586 ｜ DOI 10.2174/0113862073497790261116093749 ｜ [查看来源](<https://pubmed.ncbi.nlm.nih.gov/43145586/>)
-
-### Succinate ameliorates motor and gastrointestinal dysfunction in Parkinson’s disease by activating PI3K/Akt/mTOR Pathway via gut microbiota modulation
-
-近期发表 · 预印本 · 帕金森病 · 肠脑轴 · 肠道相关
-
-Research Square ｜ 发表 2026-11-25 ｜ 首次入库 2026-12-09 ｜ 来源 Europe PMC
-
-**摘要中带有结果措辞的原文节录**
-
-> In the present study, we found that microbiota dysbiosis and gastrointestinal dysfunction occurred prior to motor impairment and dopaminergic neurodegeneration in α-synuclein (A53T) mice.
-
-DOI 10.21203/rs.3.rs-11590669/v1 ｜ [查看来源](<https://europepmc.org/article/PPR/PPR1377609>)
-
-### Neuroinflammation in Parkinson's disease: from glial heterogeneity and gut-brain immune crosstalk to precision therapeutic strategies.
-
-近期发表 · 综述 · 帕金森病 · 肠脑轴
-
-Neuroscience ｜ 发表 2026-11-24 ｜ 首次入库 2026-12-09 ｜ 来源 Europe PMC、PubMed
-
-**摘要原文节录**
-
-> Parkinson's disease (PD) is a progressive neurodegenerative disorder characterized by dopaminergic neuronal loss, α-synuclein pathology, and a broad spectrum of motor and non-motor manifestations. \[…\]
-
-PMID 43078197 ｜ DOI 10.1016/j.neuroscience.2026.11.043 ｜ [查看来源](<https://pubmed.ncbi.nlm.nih.gov/43078197/>)
